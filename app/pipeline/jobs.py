@@ -13,12 +13,13 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from app.models import Clip, ClipStatus, Job, JobStatus, SubtitleStyle
-from app.pipeline.analyze import analyze, estimate_virality, transcript_from_vtt
+from app.pipeline.analyze import AnalyzeResult, resolve_clip_count, snap_to_sentences, analyze, estimate_virality, transcript_from_vtt
 from app.pipeline.download import acquire
 from app.pipeline.errors import PipelineError
 from app.pipeline.render import render_clip
 from app.pipeline.subtitles import captions_for_clip, spoken_chars
 from app import store
+from app.config import default_quality, MODE, LIVE_MINUTES, PROGRESS, QUALITY
 
 logger = logging.getLogger(__name__)
 
@@ -30,11 +31,14 @@ def create_job(
     source: str,
     max_clips: int,
     subtitle_style: SubtitleStyle | None = None,
+    quality: str | None = None,
+    live_minutes: int = 30,
+    mode: str = "video",
 ) -> Job:
     if not source.strip():
         raise PipelineError("Indica una URL o una ruta local.")
-    if not 1 <= max_clips <= 5:
-        raise PipelineError("max_clips tiene que estar entre 1 y 5.")
+    if not 0 <= max_clips <= 50:
+        raise PipelineError("max_clips tiene que estar entre 0 (Auto) y 50.")
     now = datetime.now(timezone.utc)
     job = Job(
         id=uuid4().hex[:12],
@@ -44,6 +48,9 @@ def create_job(
         created_at=now,
         updated_at=now,
         subtitle_style=subtitle_style or SubtitleStyle(),
+        live_minutes=live_minutes,
+        mode=mode if mode in {"video", "live"} else "video",
+        quality=quality if quality in {"alta", "normal"} else default_quality(),
     )
     return store.save(job)
 
@@ -73,6 +80,17 @@ def _run_job(job_id: str) -> Job:
     if job.status not in {JobStatus.queued, JobStatus.failed}:
         return job
 
+    QUALITY.set(job.quality)
+    LIVE_MINUTES.set(job.live_minutes)
+    MODE.set(job.mode)
+
+    def _report(text: str) -> None:
+        current = store.load(job_id)
+        if current is not None:
+            current.progress = text
+            store.save(current)
+
+    PROGRESS.set(_report)
     try:
         job.status = JobStatus.downloading
         job.error = None
@@ -90,10 +108,15 @@ def _run_job(job_id: str) -> Job:
         result = analyze(
             duration_sec=media.duration_sec,
             transcript=transcript,
-            max_clips=job.max_clips,
+            max_clips=resolve_clip_count(job.max_clips, media.duration_sec),
             title=media.title,
         )
         vtt_raw = _read_vtt(media.transcript_path)
+        result = AnalyzeResult(
+            clips=snap_to_sentences(result.clips, vtt_raw, media.duration_sec),
+            mode=result.mode,
+            note=result.note,
+        )
         job = _reload(job.id)
         job.analyze_mode = result.mode
         job.analyze_note = result.note
@@ -153,6 +176,7 @@ def _run_job(job_id: str) -> Job:
             store.save(job)
 
         job = _reload(job.id)
+        store.purge_sources(job.id)
         if ready == 0:
             details = "; ".join(
                 f"{clip.id}: {clip.error}" for clip in job.clips if clip.error

@@ -10,7 +10,7 @@ import logging
 import subprocess
 from pathlib import Path
 
-from app.config import output_size
+from app.config import QUALITY, output_size
 from app.models import SubtitleStyle
 from app.pipeline.errors import PipelineError
 from app.pipeline.ffprobe import has_stream, probe_video, require_binary
@@ -31,6 +31,8 @@ def render_clip(
     require_binary("ffmpeg")
     if end_sec - start_sec < 0.5:
         raise PipelineError("El intervalo del clip es demasiado corto.")
+    if not has_stream(source, "v"):
+        raise PipelineError(f"{source.name} no tiene pista de video.")
     dest.parent.mkdir(parents=True, exist_ok=True)
     width, height = output_size()
     duration = end_sec - start_sec
@@ -61,17 +63,15 @@ def render_clip(
         "0:v:0",
         "-c:v",
         "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "23",
+        *(["-preset", "medium", "-crf", "18", "-profile:v", "high"] if QUALITY.get() == "alta"
+          else ["-preset", "veryfast", "-crf", "23"]),
         "-pix_fmt",
         "yuv420p",
         "-movflags",
         "+faststart",
     ]
     if has_stream(source, "a"):
-        command.extend(["-map", "0:a:0", "-c:a", "aac", "-b:a", "128k", "-ac", "2"])
+        command.extend(["-map", "0:a:0", "-c:a", "aac", "-b:a", "192k" if QUALITY.get() == "alta" else "128k", "-ac", "2"])
     else:
         command.append("-an")
     command.append(str(dest))

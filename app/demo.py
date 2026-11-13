@@ -28,8 +28,17 @@ def sample_clip_path() -> Path:
 
 def ensure_source() -> Path:
     if not DEMO_SOURCE.is_file() or DEMO_SOURCE.stat().st_size == 0:
-        script = REPO_ROOT / "scripts" / "generate_demo.sh"
-        subprocess.run(["sh", str(script), str(DEMO_SOURCE)], check=True)
+        # Igual que scripts/generate_demo.sh, pero sin sh (funciona en Windows).
+        DEMO_SOURCE.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run([
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24:duration=45",
+            "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=44100:duration=45",
+            "-vf", "hue=H=t*0.4",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "34", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "48k", "-shortest", "-movflags", "+faststart",
+            str(DEMO_SOURCE),
+        ], check=True)
     return DEMO_SOURCE
 
 
@@ -54,6 +63,8 @@ def ensure_sample_clip() -> Path | None:
                 return None
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(clip_file(job.id, ready.id), target)
+            from app import store
+            store.delete_job(job.id)
             logger.info("demo sample ready at %s", target)
             return target
         except Exception:  # noqa: BLE001 - la muestra no debe tumbar el servidor

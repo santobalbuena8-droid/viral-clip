@@ -4,6 +4,7 @@ forzar MOCK_ANALYZE sin reiniciar el intérprete en pruebas.
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import os
 from dataclasses import dataclass
@@ -107,6 +108,33 @@ def max_duration_sec() -> float | None:
     return value
 
 
+def running_on_render() -> bool:
+    """Render inyecta RENDER y RENDER_SERVICE_ID."""
+    return bool(os.environ.get("RENDER") or os.environ.get("RENDER_SERVICE_ID"))
+
+
+def default_quality() -> str:
+    """Calidad por defecto: en Render free, Normal (720p) para no agotar 512 MB."""
+    raw = os.environ.get("DEFAULT_QUALITY", "").strip().lower()
+    if raw in {"alta", "normal"}:
+        return raw
+    return "normal" if running_on_render() else "alta"
+
+
+def ephemeral_storage() -> bool:
+    """En el plan free de Render el disco no sobrevive un reinicio ni el sleep."""
+    return running_on_render()
+
+
+# "alta" (1080x1920, crf 18) o "normal" (720x1280, rápido). Lo fija run_job.
+QUALITY: contextvars.ContextVar[str] = contextvars.ContextVar("quality", default="alta")
+
+
+MODE: contextvars.ContextVar[str] = contextvars.ContextVar("mode", default="video")
+LIVE_MINUTES: contextvars.ContextVar[int] = contextvars.ContextVar("live_minutes", default=30)
+PROGRESS: contextvars.ContextVar[object] = contextvars.ContextVar("progress", default=None)
+
+
 def _even(value: int) -> int:
     return value if value % 2 == 0 else value - 1
 
@@ -114,9 +142,10 @@ def _even(value: int) -> int:
 def output_size() -> tuple[int, int]:
     """Tamaño de salida. 720x1280 por defecto; 1080x1920 también vale."""
 
+    alta = QUALITY.get() == "alta"
     try:
-        width = int(os.environ.get("OUTPUT_WIDTH", "720"))
-        height = int(os.environ.get("OUTPUT_HEIGHT", "1280"))
+        width = int(os.environ.get("OUTPUT_WIDTH", "1080" if alta else "720"))
+        height = int(os.environ.get("OUTPUT_HEIGHT", "1920" if alta else "1280"))
     except ValueError:
         return 720, 1280
     width = _even(max(width, 2))
@@ -141,3 +170,35 @@ def analyze_config() -> AnalyzeConfig:
             error="MOCK_ANALYZE=0 pero no hay GEMINI_API_KEY.",
         )
     return AnalyzeConfig(mock=use_mock_analyze(), gemini_configured=configured)
+
+
+def _home_config() -> dict[str, str]:
+    """Lee home-server/config.txt (líneas CLAVE=valor), si existe."""
+    path = Path(os.environ.get("VIRALCLIP_CONFIG", "") or REPO_ROOT / "home-server" / "config.txt")
+    values: dict[str, str] = {}
+    try:
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            if "=" in line and not line.strip().startswith("#"):
+                key, _, value = line.partition("=")
+                values[key.strip().upper()] = value.strip()
+    except OSError:
+        pass
+    return values
+
+
+def access_pin() -> str:
+    """PIN de acceso. Vacío = sin PIN."""
+    return (os.environ.get("VIRALCLIP_PIN", "").strip() or _home_config().get("PIN", "")).strip()
+
+
+def project_days() -> int:
+    raw = os.environ.get("PROJECT_DAYS", "").strip() or _home_config().get("PROJECT_DAYS", "30")
+    try:
+        return int(raw)
+    except ValueError:
+        return 30
+
+
+def tunnel_log() -> Path:
+    raw = os.environ.get("VIRALCLIP_TUNNEL_LOG", "").strip()
+    return Path(raw) if raw else REPO_ROOT / "tools" / "cloudflared.log"

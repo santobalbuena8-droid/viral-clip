@@ -168,14 +168,24 @@ def _acquire_youtube(url: str, work_dir: Path) -> MediaSource:
         raise _youtube_error(exc, "No se pudo leer el video") from exc
     if not info:
         raise PipelineError("yt-dlp no devolvió información del video.")
-    if info.get("is_live") or info.get("live_status") == "is_live":
-        raise PipelineError("Los directos no entran en este POC.")
+    from app.config import MODE
+
+    is_live = bool(info.get("is_live") or info.get("live_status") == "is_live")
+    if is_live and MODE.get() != "live":
+        raise PipelineError(
+            "Este enlace es una transmisión EN VIVO ahora mismo. Usa el botón «Clips de transmisión en vivo»."
+        )
+    if not is_live and MODE.get() == "live":
+        raise PipelineError(
+            "Este enlace no está en vivo ahora (es un video o un directo ya terminado). Usa el botón «Crear clips de video»."
+        )
+    if is_live:
+        return _record_live(info, work_dir)
 
     title = str(info.get("title") or "video")
     duration = float(info.get("duration") or 0)
-    if duration <= 0:
-        raise PipelineError("No se pudo leer la duración antes de descargar.")
-    _reject_duration(duration, f"«{title}»")
+    if duration > 0:
+        _reject_duration(duration, f"«{title}»")
 
     video = _download_with_retries(url, work_dir)
     actual = probe_duration(video)
@@ -198,6 +208,14 @@ def _youtube_error(exc: Exception, phase: str) -> PipelineError:
             "Toca «Probar con video de muestra», configura cookies de YouTube "
             "(COOKIES_FILE o el Secret File cookies.txt) o descarga desde un PC de casa."
         )
+    if any(word in lowered for word in ("private", "privado", "login", "log in", "sign in", "logged-in", "authentication", "members-only", "age-restricted", "requires authentication")):
+        return PipelineError(
+            "Este video es privado o pide iniciar sesión. Solo se pueden usar videos públicos (abre el enlace sin cuenta para comprobarlo)."
+        )
+    if "unsupported url" in lowered:
+        return PipelineError("Ese enlace no es de un video compatible. Copia el enlace directo del video (botón Compartir > Copiar enlace).")
+    if "removed" in lowered or "not available" in lowered or "unavailable" in lowered:
+        return PipelineError("Ese video no está disponible (borrado, privado o bloqueado en tu país).")
     first = text.splitlines()[0][:500] if text else exc.__class__.__name__
     return PipelineError(f"{phase}: {first}")
 
@@ -236,7 +254,12 @@ def _download_with_retries(url: str, work_dir: Path) -> Path:
     import yt_dlp
 
     last_error: Exception | None = None
-    for attempt, fmt in enumerate(_FORMAT_TRIES, start=1):
+    from app.config import QUALITY
+
+    tries = _FORMAT_TRIES
+    if QUALITY.get() == "alta":
+        tries = ("bv*[height<=1080]+ba/b[height<=1080]",) + _FORMAT_TRIES
+    for attempt, fmt in enumerate(tries, start=1):
         _cleanup_partials(work_dir)
         options = {
             **_ytdlp_base_opts(),
@@ -368,3 +391,67 @@ def _find_vtt(work_dir: Path) -> Path | None:
         return (2, name)
 
     return sorted(files, key=rank)[0]
+
+
+def probe_live(url: str) -> dict:
+    """Dice si un enlace es un directo en curso (para que la UI muestre «Grabar»)."""
+    import yt_dlp
+
+    opts = {**_ytdlp_base_opts(), "noplaylist": True, "skip_download": True}
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(url, download=False) or {}
+    live = bool(info.get("is_live") or info.get("live_status") == "is_live")
+    return {"is_live": live, "title": info.get("title"), "duration_sec": info.get("duration")}
+
+
+def _pick_live_format(info: dict) -> str:
+    from app.config import QUALITY
+
+    cap = 1080 if QUALITY.get() == "alta" else 720
+    formats = [f for f in info.get("formats") or [] if f.get("url") and f.get("vcodec") not in (None, "none")]
+    with_audio = [f for f in formats if f.get("acodec") not in (None, "none")]
+    pool = with_audio or formats
+    if not pool:
+        raise PipelineError("El directo no tiene un formato de video que se pueda grabar.")
+    fitting = [f for f in pool if (f.get("height") or 0) <= cap] or pool
+    best = max(fitting, key=lambda f: ((f.get("height") or 0), (f.get("tbr") or 0)))
+    return best["url"]
+
+
+def _record_live(info: dict, work_dir: Path) -> MediaSource:
+    """Graba X minutos del directo desde ahora con ffmpeg y sigue el pipeline normal."""
+    import subprocess as sp
+    import time
+
+    from app.config import LIVE_MINUTES, PROGRESS
+
+    require_binary("ffmpeg")
+    minutes = max(1, min(int(LIVE_MINUTES.get() or 30), 180))
+    seconds = minutes * 60
+    source_url = _pick_live_format(info)
+    title = str(info.get("title") or "directo")
+    dest = work_dir / "source.mp4"
+    report = PROGRESS.get()
+    logger.info("recording live %s for %s min", title, minutes)
+    proc = sp.Popen(
+        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+         "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "10",
+         "-i", source_url, "-t", str(seconds), "-c", "copy",
+         "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", str(dest)],
+        stdout=sp.DEVNULL, stderr=sp.PIPE, text=True,
+    )
+    started = time.monotonic()
+    while proc.poll() is None:
+        done = min(minutes, int((time.monotonic() - started) // 60))
+        if callable(report):
+            report(f"Grabando directo... {done}/{minutes} min")
+        time.sleep(5)
+        if time.monotonic() - started > seconds + 300:
+            proc.terminate()
+    if not dest.is_file() or dest.stat().st_size == 0:
+        err = (proc.stderr.read() if proc.stderr else "")[:300]
+        raise PipelineError(f"No se pudo grabar el directo. {err}".strip())
+    actual = probe_duration(dest)
+    if callable(report):
+        report(f"Directo grabado: {actual / 60:.0f} min")
+    return MediaSource(path=dest, title=f"{title} (directo)", duration_sec=actual, transcript_path=None)

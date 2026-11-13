@@ -2,97 +2,217 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Viral Clip</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>RD Viral Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23002D62'/%3E%3Cstop offset='.52' stop-color='%231C4F9C'/%3E%3Cstop offset='.52' stop-color='%23CE1126'/%3E%3Cstop offset='1' stop-color='%238E0E1C'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='80' height='80' rx='20' fill='url(%23g)'/%3E%3Crect x='36' y='8' width='8' height='64' rx='2' fill='white'/%3E%3Crect x='8' y='36' width='64' height='8' rx='2' fill='white'/%3E%3Ccircle cx='40' cy='40' r='18' fill='%23071428'/%3E%3Ctext x='40' y='47' text-anchor='middle' font-family='Arial Black,Segoe UI,sans-serif' font-size='20' font-weight='800' fill='%23F4C430'%3ERD%3C/text%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#071428" />
+  <meta name="description" content="RD Viral Studio: pega un enlace y saca clips verticales 9:16 con subtítulos." />
   <style>
     :root {
-      --ink: #10110e;
-      --raised: #1b1d16;
-      --paper: #f4f1e6;
-      --muted: #b7b4a4;
-      --lime: #d6ff4a;
-      --line: #313428;
-      --danger: #ff6b4a;
+      --navy: #071428;
+      --blue: #002d62;
+      --flag: #1c4f9c;
+      --red: #ce1126;
+      --gold: #f4c430;
+      --cream: #f6f1e4;
+      --paper: #f7f4ee;
+      --muted: #b8c0d0;
+      --raised: rgba(8, 18, 40, 0.72);
+      --card: rgba(10, 24, 52, 0.78);
+      --line: rgba(255, 255, 255, 0.14);
+      --danger: #ff6b6b;
+      --ink: #071428;
+      --ok: #7dffb3;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      background: var(--ink);
+      min-height: 100vh;
       color: var(--paper);
-      font: 16px/1.45 "Segoe UI", sans-serif;
+      font: 16px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--navy);
     }
-    main {
-      max-width: 920px;
+    .sky {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(ellipse at 0% -10%, rgba(206, 17, 38, 0.55), transparent 52%),
+        radial-gradient(ellipse at 100% 0%, rgba(0, 45, 98, 0.95), transparent 48%),
+        radial-gradient(ellipse at 80% 110%, rgba(244, 196, 48, 0.18), transparent 50%),
+        linear-gradient(165deg, #071428 0%, #0a2048 42%, #3a0a16 100%);
+    }
+    .sky::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(circle at 50% 20%, #000 20%, transparent 75%);
+      pointer-events: none;
+    }
+    .wrap {
+      width: min(1120px, calc(100% - 28px));
       margin: 0 auto;
-      padding: 28px 20px 64px;
-      display: grid;
-      gap: 22px;
     }
-    @media (min-width: 800px) {
-      main { grid-template-columns: 1fr 280px; align-items: start; }
-      .preview-card { position: sticky; top: 16px; }
+    header.top {
+      padding: 18px 0 8px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .logo {
+      width: 56px;
+      height: 56px;
+      flex: 0 0 56px;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35));
+    }
+    .brand-text { min-width: 0; }
+    .kicker {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
     }
     h1 {
       margin: 0;
-      font-size: 28px;
-      letter-spacing: 0.08em;
-      color: var(--lime);
+      font-size: clamp(22px, 5vw, 32px);
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      font-weight: 800;
     }
-    p { margin: 0; }
-    .lede { color: var(--paper); max-width: 46ch; }
-    .stack { display: flex; flex-direction: column; gap: 14px; }
-    label.section, .section {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
+    h1 span { color: var(--gold); }
+    .hero {
+      padding: 8px 0 18px;
+    }
+    .lede {
+      margin: 0;
+      max-width: 38rem;
+      font-size: clamp(16px, 2.6vw, 20px);
+      color: var(--cream);
+    }
+    main {
+      display: grid;
+      gap: 18px;
+      padding-bottom: 40px;
+    }
+    @media (min-width: 900px) {
+      main {
+        grid-template-columns: minmax(0, 1fr) 300px;
+        align-items: start;
+      }
+      .preview-card { position: sticky; top: 16px; }
+      .job, .projects-card, .site-footer { grid-column: 1 / -1; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 18px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
+    }
+    .composer { display: flex; flex-direction: column; gap: 16px; }
+    .section, label.section {
+      display: block;
+      margin: 0 0 8px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
       color: var(--muted);
     }
-    input[type="url"], input[type="number"] {
+    p { margin: 0; }
+    .paste-box {
+      position: relative;
+    }
+    .paste-box input,
+    input[type="url"],
+    input[type="text"],
+    input[type="number"] {
       width: 100%;
-      background: var(--raised);
+      background: rgba(7, 20, 40, 0.72);
       color: var(--paper);
       border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 12px 14px;
+      border-radius: 16px;
+      padding: 16px 18px;
       font: inherit;
+      font-size: 16px;
     }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    button, .chip {
+    .paste-box input {
+      padding-right: 96px;
+      min-height: 64px;
+      font-size: 17px;
+    }
+    .paste-box input::placeholder { color: #8b95a8; }
+    .paste-box input:focus,
+    input:focus {
+      outline: 2px solid var(--gold);
+      border-color: transparent;
+    }
+    #paste {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      min-height: 44px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button, .chip, a.clip {
       border: 0;
       border-radius: 12px;
       padding: 10px 14px;
       font: inherit;
       font-weight: 700;
       cursor: pointer;
-      background: var(--raised);
+      background: rgba(255, 255, 255, 0.08);
       color: var(--paper);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
     button.demo {
       width: 100%;
       min-height: 52px;
-      border: 0;
-      border-radius: 12px;
-      background: #ffd23f;
-      color: #10110e;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #ffd86a, #f4c430);
+      color: var(--ink);
       font-weight: 800;
       font-size: 16px;
-      cursor: pointer;
     }
-    button.demo:disabled { opacity: .5; }
     button.primary {
-      background: var(--lime);
+      background: linear-gradient(180deg, #ffe37a, #f4c430);
       color: var(--ink);
       width: 100%;
+      min-height: 54px;
       padding: 14px;
+      font-size: 17px;
+      box-shadow: 0 8px 20px rgba(244, 196, 48, 0.25);
     }
-    button:disabled { opacity: 0.55; cursor: default; }
+    button.live {
+      background: linear-gradient(180deg, #ff4d68, #ce1126);
+      color: white;
+      box-shadow: 0 8px 20px rgba(206, 17, 38, 0.28);
+    }
+    button:disabled { opacity: 0.55; cursor: default; box-shadow: none; }
     .swatch, .font-chip, .size-chip {
       border: 2px solid transparent;
       min-width: 44px;
+      min-height: 44px;
     }
     .swatch { width: 44px; height: 44px; border-radius: 50%; padding: 0; }
-    .swatch.on, .font-chip.on, .size-chip.on { border-color: var(--lime); }
+    .swatch.on, .font-chip.on, .size-chip.on {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(244, 196, 48, 0.2);
+    }
     .colors { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     input[type="color"] {
       width: 44px;
@@ -102,20 +222,18 @@
       background: transparent;
       cursor: pointer;
     }
-    .preview-card {
-      background: var(--raised);
-      border-radius: 20px;
-      padding: 16px;
-    }
+    .preview-card { text-align: center; }
     .phone {
       width: min(100%, 220px);
       margin: 8px auto 0;
       aspect-ratio: 9 / 16;
-      border-radius: 18px;
+      border-radius: 22px;
       background:
-        radial-gradient(circle at 50% 30%, #2a3320, #10110e 70%);
+        radial-gradient(circle at 50% 28%, #1c4f9c, #071428 72%);
       position: relative;
       overflow: hidden;
+      border: 1px solid var(--line);
+      box-shadow: 0 16px 30px rgba(0, 0, 0, 0.35);
     }
     .caption {
       position: absolute;
@@ -129,20 +247,44 @@
     }
     .hint { color: var(--muted); font-size: 13px; }
     .error { color: var(--danger); }
-    .job { grid-column: 1 / -1; }
-    a.clip {
-      display: inline-block;
-      background: var(--raised);
-      color: var(--lime);
-      text-decoration: none;
-      border-radius: 12px;
-      padding: 12px 14px;
-      margin-top: 8px;
+    .job { min-width: 0; }
+    .status-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      align-items: baseline;
+      margin-bottom: 8px;
     }
-    .clip-block { margin-top: 14px; }
+    .bar {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+      margin: 10px 0 16px;
+    }
+    .bar > span {
+      display: block;
+      height: 100%;
+      width: 30%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #ce1126, #f4c430, #1c4f9c);
+      animation: load 1.4s ease-in-out infinite;
+    }
+    .bar.done > span { width: 100%; animation: none; background: var(--ok); }
+    .bar.fail > span { width: 100%; animation: none; background: var(--danger); }
+    @keyframes load {
+      0% { transform: translateX(-120%); }
+      100% { transform: translateX(400%); }
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 16px;
+    }
+    .clip-block { margin-top: 4px; }
     .clip-frame {
       position: relative;
-      width: min(100%, 220px);
+      width: 100%;
       aspect-ratio: 9 / 16;
       background: #000;
       border-radius: 16px;
@@ -154,14 +296,21 @@
       object-fit: cover;
       display: block;
     }
+    .clip-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    a.clip, button.clip {
+      background: rgba(244, 196, 48, 0.12);
+      color: var(--gold);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
     .viral-badge {
       position: absolute;
       top: 10px;
       right: 10px;
       z-index: 2;
       pointer-events: none;
-      background: rgba(16, 17, 14, 0.86);
-      color: var(--lime);
+      background: rgba(7, 20, 40, 0.88);
+      color: var(--gold);
       border-radius: 999px;
       padding: 6px 10px;
       font-size: 13px;
@@ -176,57 +325,140 @@
       font-weight: 650;
       letter-spacing: 0.04em;
     }
-    code { color: var(--lime); }
+    .project-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-top: 1px solid var(--line);
+    }
+    .project-row:first-child { border-top: 0; }
+    code { color: var(--gold); word-break: break-all; }
+    .site-footer {
+      padding: 8px 0 36px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+    #live-box { margin-top: 8px; }
+    #public { margin-top: 8px; }
   </style>
 </head>
 <body>
-  <main>
-    <div class="stack">
-      <div>
-        <h1>VIRAL CLIP</h1>
-        <p class="lede">Pega un enlace. El estilo de abajo se quema en el MP4 vertical al crear los clips.</p>
+  <div class="sky" aria-hidden="true"></div>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RD Viral Studio">
+          <defs>
+            <linearGradient id="rdmark" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#002D62"/>
+              <stop offset=".52" stop-color="#1C4F9C"/>
+              <stop offset=".52" stop-color="#CE1126"/>
+              <stop offset="1" stop-color="#8E0E1C"/>
+            </linearGradient>
+          </defs>
+          <rect width="80" height="80" rx="20" fill="url(#rdmark)"/>
+          <rect x="36" y="8" width="8" height="64" rx="2" fill="#fff"/>
+          <rect x="8" y="36" width="64" height="8" rx="2" fill="#fff"/>
+          <circle cx="40" cy="40" r="18" fill="#071428"/>
+          <text x="40" y="47" text-anchor="middle" font-family="Arial Black, Segoe UI, sans-serif" font-size="20" font-weight="800" fill="#F4C430">RD</text>
+        </svg>
+        <div class="brand-text">
+          <p class="kicker">Estudio de clips</p>
+          <h1><span>RD</span> Viral Studio</h1>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero">
+      <p class="lede">Pega un enlace de YouTube, TikTok o cualquier red. Sacamos clips verticales 9:16 con subtítulos quemados, listos para descargar.</p>
+    </section>
+
+    <main>
+      <div class="stack composer card">
+        <div>
+          <div class="section">Muestra lista (sin YouTube)</div>
+          <p class="hint">Clip 9:16 ya hecho, con subtítulos quemados. Siempre disponible.</p>
+          <div class="row" style="margin-top:10px">
+            <a class="clip" href="/demo/sample.mp4" target="_blank" rel="noopener">Ver muestra con subtítulos</a>
+            <a class="clip" href="/demo/sample.mp4" download="viral-clip-muestra.mp4">Descargar MP4</a>
+            <a class="clip" href="/demo/source.mp4" target="_blank" rel="noopener">Video original de muestra</a>
+          </div>
+        </div>
+
+        <div id="pin-box" hidden>
+          <div class="section">PIN de acceso</div>
+          <input id="pin" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="PIN de 6 dígitos" />
+          <p id="pin-hint" class="hint">Este servidor pide un PIN. Escríbelo una vez; este celular lo recuerda.</p>
+        </div>
+        <div id="public" class="hint"></div>
+
+        <div>
+          <div class="section">Enlace del video (YouTube, TikTok, Instagram, Facebook, X, Twitch...)</div>
+          <div class="paste-box">
+            <input id="url" type="url" placeholder="Pega aquí el enlace del video" />
+            <button id="paste" type="button" class="clip">Pegar</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="section">Cantidad de clips</div>
+          <div class="row" id="counts"></div>
+        </div>
+        <div>
+          <div class="section">Calidad</div>
+          <div class="row" id="quality"></div>
+        </div>
+
+        <div>
+          <div class="section">Estilo de subtítulos</div>
+          <div class="section">Color del texto</div>
+          <div class="colors" id="text-colors"></div>
+          <div class="section">Color del contorno</div>
+          <div class="colors" id="outline-colors"></div>
+          <div class="section">Tamaño</div>
+          <div class="row" id="sizes"></div>
+          <div class="section">Fuente</div>
+          <div class="row" id="fonts"></div>
+          <p class="hint">La vista previa cambia al momento. El archivo se exporta con este estilo en el siguiente «Crear clips».</p>
+        </div>
+
+        <button class="primary" id="create" type="button">Crear clips de video</button>
+        <p class="hint">Para videos normales y directos ya terminados (pueden durar horas).</p>
+        <button class="primary live" id="live" type="button">Clips de transmisión en vivo</button>
+        <div id="live-box" hidden>
+          <div class="section">Grabar cuántos minutos del directo</div>
+          <div class="row" id="live-minutes"></div>
+          <button class="primary live" id="live-go" type="button">Empezar a grabar y crear clips</button>
+        </div>
+        <button class="demo" id="demo" type="button">Probar con video de muestra</button>
+        <p class="hint">«Probar con video de muestra» no usa YouTube: crea los clips con el estilo elegido desde un video del servidor.</p>
+        <p id="message" class="hint"></p>
       </div>
 
-      <div class="section">Muestra lista (sin YouTube)</div>
-      <p class="hint">Clip 9:16 ya hecho, con subtítulos quemados. Siempre disponible.</p>
-      <div class="row">
-        <a class="clip" href="/demo/sample.mp4" target="_blank" rel="noopener">Ver muestra con subtítulos</a>
-        <a class="clip" href="/demo/sample.mp4" download="viral-clip-muestra.mp4">Descargar MP4</a>
-        <a class="clip" href="/demo/source.mp4" target="_blank" rel="noopener">Video original de muestra</a>
-      </div>
+      <aside class="preview-card card">
+        <div class="section">Vista previa 9:16</div>
+        <div class="phone" aria-hidden="true">
+          <div class="caption" id="caption">Así se ve el gancho</div>
+        </div>
+        <p class="hint" style="margin-top:10px">Misma posición baja que en TikTok. El servidor usa Noto Sans, Inter, Liberation Serif o Liberation Mono.</p>
+      </aside>
 
-      <div class="section">Enlace</div>
-      <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=…" />
+      <div id="job" class="job card" hidden></div>
 
-      <div class="section">Cuántos clips</div>
-      <div class="row" id="counts"></div>
+      <section class="projects-card card">
+        <div class="section">Mis proyectos</div>
+        <p id="disk" class="hint"></p>
+        <button class="clip" id="refresh-projects" type="button">Actualizar lista</button>
+        <div id="projects"></div>
+      </section>
 
-      <div class="section">Estilo de subtítulos</div>
-      <div class="section">Color del texto</div>
-      <div class="colors" id="text-colors"></div>
-      <div class="section">Color del contorno</div>
-      <div class="colors" id="outline-colors"></div>
-      <div class="section">Tamaño</div>
-      <div class="row" id="sizes"></div>
-      <div class="section">Fuente</div>
-      <div class="row" id="fonts"></div>
-      <p class="hint">La vista previa cambia al momento. El archivo se exporta con este estilo en el siguiente «Crear clips».</p>
-
-      <button class="primary" id="create" type="button">Crear clips</button>
-      <button class="demo" id="demo" type="button">Probar con video de muestra</button>
-      <p class="hint">«Probar con video de muestra» no usa YouTube: crea los clips con el estilo elegido desde un video del servidor.</p>
-      <p id="message" class="hint"></p>
-      <div id="job" class="job" hidden></div>
-    </div>
-
-    <aside class="preview-card">
-      <div class="section">Vista previa 9:16</div>
-      <div class="phone" aria-hidden="true">
-        <div class="caption" id="caption">Así se ve el gancho</div>
-      </div>
-      <p class="hint">Misma posición baja que en TikTok. El servidor usa Noto Sans, Inter, Liberation Serif o Liberation Mono.</p>
-    </aside>
-  </main>
+      <footer class="site-footer">© RD Viral Studio</footer>
+    </main>
+  </div>
   <script>
     const TEXT_COLORS = ["#FFFFFF", "#FFE14A", "#D6FF4A", "#7EE7FF", "#FF8AD4"];
     const OUTLINE_COLORS = ["#000000", "#FFFFFF", "#102040", "#3A0A0A"];
@@ -247,8 +479,10 @@
       font_size: 54,
       font_family: "sans",
     };
-    let maxClips = 3;
+    let maxClips = 0;
+    let quality = localStorage.getItem("viral-clip-quality") || "";
     let pollTimer = 0;
+    let ephemeralStorage = false;
 
     function saved() {
       try { return JSON.parse(localStorage.getItem("viral-clip-style") || "null"); }
@@ -323,20 +557,39 @@
       });
     }
 
-    const counts = document.getElementById("counts");
-    for (let n = 1; n <= 5; n += 1) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = String(n);
-      button.className = n === maxClips ? "on" : "";
-      button.addEventListener("click", () => {
-        maxClips = n;
-        [...counts.children].forEach((child, index) => {
-          child.className = index + 1 === n ? "on" : "";
-        });
-      });
-      counts.appendChild(button);
+    const pinBox = document.getElementById("pin-box");
+    const pinInput = document.getElementById("pin");
+    pinInput.value = localStorage.getItem("viral-clip-pin") || new URLSearchParams(location.search).get("pin") || "";
+    function pin() { return pinInput.value.trim(); }
+    function rememberPin() {
+      const value = pin();
+      if (value) localStorage.setItem("viral-clip-pin", value);
+      else localStorage.removeItem("viral-clip-pin");
     }
+    pinInput.addEventListener("input", rememberPin);
+    pinInput.addEventListener("change", () => { rememberPin(); loadProjects(); });
+    function api(path, options) {
+      const opts = Object.assign({}, options || {});
+      const headers = Object.assign({}, opts.headers || {});
+      if (pin()) headers["x-viralclip-pin"] = pin();
+      opts.headers = headers;
+      return fetch(path, opts);
+    }
+    function withPin(path) {
+      return pin() ? path + (path.includes("?") ? "&" : "?") + "pin=" + encodeURIComponent(pin()) : path;
+    }
+    function renderQuality() {
+      choices(document.getElementById("quality"),
+        [{ id: "alta", label: "Alta (1080p)" }, { id: "normal", label: "Normal (720p, rápido)" }],
+        quality || "normal", (value) => { quality = value; localStorage.setItem("viral-clip-quality", value); }, "size-chip");
+    }
+
+    const COUNT_CHOICES = [
+      { id: 0, label: "Auto" }, { id: 5, label: "5" }, { id: 10, label: "10" },
+      { id: 20, label: "20" }, { id: 30, label: "30" }, { id: 50, label: "Máximo" },
+    ];
+    choices(document.getElementById("counts"), COUNT_CHOICES, maxClips, (value) => { maxClips = value; }, "size-chip");
+    renderQuality();
 
     swatches(document.getElementById("text-colors"), TEXT_COLORS, "text_color");
     swatches(document.getElementById("outline-colors"), OUTLINE_COLORS, "outline_color");
@@ -362,29 +615,49 @@
       node.className = isError ? "error" : "hint";
     }
 
-    async function createJob() {
+    document.getElementById("paste").addEventListener("click", async () => {
+      try {
+        const text = (await navigator.clipboard.readText()).trim();
+        if (text) document.getElementById("url").value = text;
+      } catch {
+        setMessage("Pega el enlace con el teclado: mantén pulsado el recuadro.", true);
+      }
+    });
+
+    let liveMinutes = 30;
+    choices(document.getElementById("live-minutes"),
+      [10, 20, 30, 60].map((n) => ({ id: n, label: n + " min" })), liveMinutes,
+      (value) => { liveMinutes = value; }, "size-chip");
+    document.getElementById("live").addEventListener("click", () => {
+      const box = document.getElementById("live-box"); box.hidden = !box.hidden;
+    });
+    document.getElementById("live-go").addEventListener("click", () => createJob("live"));
+
+    async function createJob(mode) {
+      mode = mode === "live" ? "live" : "video";
       const url = document.getElementById("url").value.trim();
       if (!url.startsWith("http://") && !url.startsWith("https://") && !url.startsWith("file://") && !url.startsWith("/")) {
         setMessage("Pega un enlace http(s) o una ruta del servidor.", true);
         return;
       }
-      await startJob("/jobs", { url, max_clips: maxClips, subtitle_style: style });
+      await startJob("/jobs", { url, mode, live_minutes: liveMinutes, max_clips: maxClips, quality, subtitle_style: style });
     }
 
     async function createDemoJob() {
-      await startJob("/jobs/demo", { max_clips: maxClips, subtitle_style: style });
+      await startJob("/jobs/demo", { max_clips: maxClips, quality, subtitle_style: style });
     }
 
     function setBusy(busy) {
       document.getElementById("create").disabled = busy;
       document.getElementById("demo").disabled = busy;
+      document.getElementById("live-go").disabled = busy;
     }
 
     async function startJob(path, body) {
       setBusy(true);
       setMessage("Creando el job…", false);
       try {
-        const response = await fetch(path, {
+        const response = await api(path, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(body),
@@ -405,17 +678,24 @@
       clearInterval(pollTimer);
       pollTimer = setInterval(async () => {
         try {
-          const response = await fetch("/jobs/" + id);
+          const response = await api("/jobs/" + id);
           const job = await response.json();
           renderJob(job);
           if (job.status === "completed" || job.status === "failed") {
             clearInterval(pollTimer);
             setBusy(false);
+            loadProjects();
           }
         } catch (error) {
           setMessage(error.message || "Se perdió la conexión.", true);
         }
       }, 1500);
+    }
+
+    function barClass(status) {
+      if (status === "completed") return "bar done";
+      if (status === "failed") return "bar fail";
+      return "bar";
     }
 
     function renderJob(job) {
@@ -442,22 +722,43 @@
           return "<div class='clip-block'><p class='hint'>" + title + " · " + escapeHtml(clip.status || "") + "</p>" +
             (score === null ? "" : "<p class='hint'>Viralidad estimada " + score + "%</p>") + "</div>";
         }
-        const src = escapeHtml(clip.playback_path);
+        const src = escapeHtml(withPin(clip.playback_path));
         return "<div class='clip-block'>" +
           "<div class='clip-frame'>" +
             "<video src='" + src + "' controls playsinline preload='metadata'></video>" +
             badge +
           "</div>" +
-          "<a class='clip' href='" + src + "' download>Descargar " + title + "</a>" +
+          "<div class='clip-actions'>" +
+            "<a class='clip' href='" + src + "' download>Descargar " + title + "</a>" +
+            "<button type='button' class='clip share-clip' data-src='" + src + "' data-title='" + title + "'>Compartir</button>" +
+          "</div>" +
           "<p class='hint'>El porcentaje solo está en esta vista. El MP4 no lo lleva.</p>" +
         "</div>";
       }).join("");
       root.innerHTML =
-        "<p><strong>" + (labels[job.status] || job.status) + "</strong> · <code>" + job.id + "</code></p>" +
-        "<p class='hint'>" + styleNote + "</p>" +
+        "<div class='status-line'><p><strong>" + (labels[job.status] || job.status) + "</strong> · <code>" + job.id + "</code></p></div>" +
+        "<div class='" + barClass(job.status) + "'><span></span></div>" +
+        (job.progress && job.status === "downloading" ? "<p><strong>" + escapeHtml(job.progress) + "</strong></p>" : "") +
+        "<p class='hint'>" + styleNote + " · " + (job.quality === "normal" ? "720p" : "1080p") + "</p>" +
         (job.error ? "<p class='error'>" + escapeHtml(job.error) + ((/bot|youtube/i.test(job.error) && !/cookies/i.test(job.error)) ? " Usa el botón amarillo «Probar con video de muestra», cookies (Secret File) o un PC de casa." : "") + "</p>" : "") +
-        clips;
+        "<div class='gallery'>" + clips + "</div>";
+      root.querySelectorAll(".share-clip").forEach((button) => {
+        button.addEventListener("click", () => shareLink(button.getAttribute("data-src"), button.getAttribute("data-title")));
+      });
       setMessage(job.status === "completed" ? "El MP4 ya lleva el estilo quemado." : "", false);
+    }
+
+    async function shareLink(url, title) {
+      const abs = new URL(url, location.href).href;
+      if (navigator.share) {
+        try { await navigator.share({ title: title || "RD Viral Studio", url: abs }); return; } catch {}
+      }
+      try {
+        await navigator.clipboard.writeText(abs);
+        setMessage("Link copiado.", false);
+      } catch {
+        prompt("Copia el link:", abs);
+      }
     }
 
     function escapeHtml(value) {
@@ -468,7 +769,88 @@
         .replaceAll('"', "&quot;");
     }
 
-    document.getElementById("create").addEventListener("click", createJob);
+    async function loadProjects() {
+      const host = document.getElementById("projects");
+      try {
+        const response = await api("/projects");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "No se pudo leer la lista.");
+        document.getElementById("disk").textContent =
+          "Espacio usado: " + (data.disk_used_bytes / 1048576).toFixed(0) + " MB · se borran solos a los " + data.auto_delete_days + " días" +
+          (ephemeralStorage ? ". En este servidor los proyectos también se borran al reiniciar o cuando se duerme." : "");
+        host.innerHTML = data.projects.length ? "" : "<p class='hint'>Aún no hay proyectos.</p>";
+        data.projects.forEach((p) => {
+          const row = document.createElement("div");
+          row.className = "project-row";
+          const info = document.createElement("div");
+          const date = new Date(p.created_at).toLocaleString();
+          info.innerHTML = "<p><strong>" + escapeHtml(p.title || p.id) + "</strong></p>" +
+            "<p class='hint'>" + escapeHtml(date) + " · " + p.clips_ready + " clips" +
+            (p.best_virality ? " · mejor " + p.best_virality + "%" : "") + " · " + escapeHtml(p.status) + "</p>";
+          const actions = document.createElement("div");
+          actions.className = "row";
+          const open = document.createElement("button");
+          open.className = "clip"; open.type = "button"; open.textContent = "Abrir";
+          open.onclick = async () => {
+            const r = await api("/projects/" + p.id);
+            renderJob(await r.json());
+            document.getElementById("job").scrollIntoView({ behavior: "smooth" });
+          };
+          const del = document.createElement("button");
+          del.className = "clip"; del.type = "button"; del.textContent = "Borrar";
+          del.onclick = async () => {
+            if (!confirm("¿Borrar este proyecto y sus clips?")) return;
+            await api("/projects/" + p.id, { method: "DELETE" });
+            loadProjects();
+          };
+          actions.append(open, del);
+          row.append(info, actions);
+          host.appendChild(row);
+        });
+      } catch (error) {
+        host.innerHTML = "<p class='error'>" + escapeHtml(error.message) + "</p>";
+      }
+    }
+
+    async function loadPublic() {
+      try {
+        const data = await (await fetch("/public-url")).json();
+        const node = document.getElementById("public");
+        if (!data.url) { node.textContent = ""; return; }
+        node.innerHTML = "Link para cualquier celular: <code>" + escapeHtml(data.web) + "</code> ";
+        const share = document.createElement("button");
+        share.type = "button"; share.className = "clip"; share.textContent = "Copiar / compartir";
+        share.onclick = () => shareLink(data.web, "RD Viral Studio");
+        node.appendChild(share);
+      } catch {}
+    }
+
+    async function loadHealth() {
+      try {
+        const response = await api("/health");
+        const data = await response.json();
+        ephemeralStorage = !!data.ephemeral_storage;
+        if (data.pin_required) {
+          pinBox.hidden = false;
+          if (pin() && data.pin_ok === false) {
+            setMessage("Ese PIN no es correcto. Revísalo; este celular lo recuerda cuando sea el bueno.", true);
+          }
+        } else {
+          pinBox.hidden = true;
+        }
+        if (!localStorage.getItem("viral-clip-quality") && (data.default_quality === "alta" || data.default_quality === "normal")) {
+          quality = data.default_quality;
+          renderQuality();
+        }
+      } catch {
+        pinBox.hidden = true;
+      }
+    }
+
+    document.getElementById("refresh-projects").addEventListener("click", loadProjects);
+    loadHealth().then(() => { loadProjects(); });
+    loadPublic();
+    document.getElementById("create").addEventListener("click", () => createJob("video"));
     document.getElementById("demo").addEventListener("click", createDemoJob);
   </script>
 </body>

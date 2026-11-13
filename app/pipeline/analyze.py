@@ -66,7 +66,9 @@ def estimate_virality(
     """
 
     length = max(0.0, end_sec - start_sec)
-    if 8 <= length <= 16:
+    if 75 <= length <= 100:
+        duration_score = 24
+    elif 8 <= length <= 16:
         duration_score = 24
     elif 6 <= length <= 22:
         duration_score = 16
@@ -108,7 +110,7 @@ def estimate_virality(
     if spoken_chars >= 90:
         speech += 4
 
-    raw = 38 + duration_score + hook + specificity + position + speech
+    raw = 50 + duration_score + hook + specificity + position + speech
     return max(8, min(96, raw))
 
 
@@ -172,20 +174,38 @@ def analyze(
     return AnalyzeResult(clips=specs, mode="gemini", note=None)
 
 
-def mock_clip_specs(duration_sec: float, max_clips: int) -> list[ClipSpec]:
-    """1–3 ventanas centradas en el cuerpo del video, sin pisarse."""
+def resolve_clip_count(requested: int, duration_sec: float) -> int:
+    """0 = Auto: ~1 clip cada 2,5 min (máx. 30). Se limita a lo que cabe sin solaparse."""
 
-    if duration_sec < 8:
+    # Clips de ~90 s sin solaparse: caben como mucho duración / 95.
+    fit = max(1, int(duration_sec // 95)) if duration_sec >= 190 else max(1, int(duration_sec // 20))
+    if requested <= 0:
+        if duration_sec < 300:
+            auto = 2
+        else:
+            auto = round(duration_sec / 120)
+        requested = max(1, min(30, auto))
+    return max(1, min(int(requested), 50, fit))
+
+
+def mock_clip_specs(duration_sec: float, max_clips: int) -> list[ClipSpec]:
+    """N ventanas repartidas por todo el video, sin pisarse."""
+
+    if duration_sec < 3:
         raise PipelineError(
-            f"El video dura {duration_sec:.1f}s. Hace falta al menos 8 segundos."
+            f"El video dura {duration_sec:.1f}s. Hace falta al menos 3 segundos."
         )
-    count = max(1, min(int(max_clips), 3))
+    if duration_sec <= 100:
+        # Video corto (TikTok, Reel...): un solo clip con todo el video en 9:16.
+        return [ClipSpec(title=_BEATS[0][0], reason="Video corto: se usa completo en 9:16.",
+                         start_sec=0.0, end_sec=round(duration_sec, 3))]
+    count = resolve_clip_count(max_clips, duration_sec)
     if duration_sec < 24:
         count = 1
     elif duration_sec < 42:
         count = min(count, 2)
 
-    edge = 1.0 if duration_sec < 20 else min(8.0, duration_sec * 0.12)
+    edge = 1.0 if duration_sec < 20 else min(20.0, duration_sec * 0.03)
     region_start = edge
     region_end = duration_sec - edge
     if region_end - region_start < 5:
@@ -194,7 +214,8 @@ def mock_clip_specs(duration_sec: float, max_clips: int) -> list[ClipSpec]:
 
     span = region_end - region_start
     slot = span / count
-    length = min(12.0, max(6.0, slot * 0.7))
+    target = 90.0 if duration_sec >= 190 else 12.0
+    length = min(target, max(6.0, slot * (0.9 if duration_sec >= 190 else 0.7)))
     if length > slot - 0.4:
         length = max(4.0, slot - 0.4)
 
@@ -205,7 +226,9 @@ def mock_clip_specs(duration_sec: float, max_clips: int) -> list[ClipSpec]:
         end = start + length
         start = max(0.0, min(start, duration_sec - 4))
         end = min(duration_sec, max(end, start + 4))
-        beat_title, beat_reason = _BEATS[min(index, len(_BEATS) - 1)]
+        beat_title, beat_reason = _BEATS[index % len(_BEATS)]
+        if count > len(_BEATS):
+            beat_title = f"{beat_title} {index + 1}"
         specs.append(
             ClipSpec(
                 title=beat_title,
@@ -240,8 +263,8 @@ def transcript_from_vtt(raw: str) -> str:
         if text and (not cues or cues[-1][1] != text):
             cues.append((start if start is not None else 0.0, text))
     rendered = "\n".join(f"[{start:.1f}] {text}" for start, text in cues)
-    if len(rendered) > 12000:
-        return rendered[:12000] + "\n…"
+    if len(rendered) > 80000:
+        return rendered[:80000] + "\n…"
     return rendered
 
 
@@ -305,7 +328,8 @@ def _prompt(*, title: str | None, duration_sec: float, transcript: str, max_clip
         f"Duración del video: {duration_sec:.1f} segundos.\n"
         f"Elige como máximo {max_clips} clips.\n"
         "Reglas:\n"
-        "- Cada clip dura entre 8 y 20 segundos.\n"
+        "- Cada clip dura entre 75 y 100 segundos (ideal 90).\n"
+        "- Empieza y termina en el límite de una frase.\n"
         f"- start_sec y end_sec caen dentro de 0 y {duration_sec:.1f}.\n"
         "- No se solapan.\n"
         "- Empieza y termina en una idea completa cuando la transcripción lo permita.\n"
@@ -343,10 +367,10 @@ def _sanitize(raw_clips: list[object], duration_sec: float, max_clips: int) -> l
         end = min(duration_sec, end)
         if end - start < 3:
             continue
-        if end - start > 45:
-            end = start + 45
+        if end - start > 100:
+            end = start + 100
         if end > duration_sec:
-            start = max(0.0, duration_sec - min(45.0, duration_sec))
+            start = max(0.0, duration_sec - min(100.0, duration_sec))
             end = duration_sec
         if end - start < 3:
             continue
@@ -361,7 +385,12 @@ def _sanitize(raw_clips: list[object], duration_sec: float, max_clips: int) -> l
             )
         )
     specs.sort(key=lambda spec: spec.start_sec)
-    return specs[:max_clips]
+    clean: list[ClipSpec] = []
+    for spec in specs:
+        if clean and spec.start_sec < clean[-1].end_sec:
+            continue
+        clean.append(spec)
+    return clean[:max_clips]
 
 
 def _timestamp_to_seconds(value: str) -> float | None:
@@ -373,3 +402,34 @@ def _timestamp_to_seconds(value: str) -> float | None:
     seconds = int(match.group("s"))
     millis = int(match.group("ms").ljust(3, "0"))
     return hours * 3600 + minutes * 60 + seconds + millis / 1000
+
+
+def snap_to_sentences(specs: list[ClipSpec], vtt_raw: str | None, duration_sec: float) -> list[ClipSpec]:
+    """Mueve inicio/fin al borde de frase más cercano (±10 s) según el VTT."""
+    if not vtt_raw:
+        return specs
+    stamps: list[float] = []
+    for line in vtt_raw.splitlines():
+        match = _CUE_LINE.match(line.strip())
+        if match:
+            value = _timestamp_to_seconds(match.group("start"))
+            if value is not None:
+                stamps.append(value)
+    if not stamps:
+        return specs
+    stamps.sort()
+
+    def near(value: float) -> float:
+        best = min(stamps, key=lambda stamp: abs(stamp - value))
+        return best if abs(best - value) <= 10 else value
+
+    out: list[ClipSpec] = []
+    last_end = 0.0
+    for spec in specs:
+        start = max(near(spec.start_sec), last_end)
+        end = min(near(spec.end_sec), duration_sec)
+        if end - start < 0.6 * (spec.end_sec - spec.start_sec):
+            start, end = spec.start_sec, spec.end_sec
+        out.append(ClipSpec(spec.title, spec.reason, round(start, 3), round(end, 3)))
+        last_end = end
+    return out

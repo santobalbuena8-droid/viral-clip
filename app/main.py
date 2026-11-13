@@ -11,15 +11,19 @@ import shutil
 import subprocess
 from contextlib import asynccontextmanager
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+import re
+import secrets
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 from app import __version__, demo
-from app.config import REPO_ROOT, analyze_config, max_duration_sec, output_size
+from app.config import REPO_ROOT, access_pin, analyze_config, data_dir, default_quality, ephemeral_storage, max_duration_sec, output_size, project_days, tunnel_log
 from app.models import ClipStatus, CreateJobRequest, DemoJobRequest, Job
 from app.pipeline.errors import PipelineError
 from app.pipeline.jobs import clip_file, create_job, get_job, run_job
+from app import store
 from app.store import ensure_data_dir
 
 logging.basicConfig(
@@ -31,14 +35,18 @@ logging.basicConfig(
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     ensure_data_dir()
+    try:
+        store.cleanup_old(project_days())
+    except Exception:
+        logging.getLogger(__name__).exception("cleanup failed")
     demo.warm_up_in_background()
     yield
 
 
 app = FastAPI(
-    title="Viral Clip",
+    title="RD Viral Studio",
     version=__version__,
-    summary="De un video de YouTube a clips verticales 9:16.",
+    summary="RD Viral Studio: de un video a clips verticales 9:16.",
     lifespan=_lifespan,
 )
 
@@ -49,6 +57,94 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+_OPEN_PATHS = {"/", "/web.html", "/health", "/public-url", "/favicon.ico", "/demo/sample.mp4", "/demo/source.mp4"}
+
+
+@app.middleware("http")
+async def _pin_guard(request: Request, call_next):
+    pin = access_pin()
+    if pin and request.method != "OPTIONS" and request.url.path not in _OPEN_PATHS:
+        given = request.headers.get("x-viralclip-pin") or request.query_params.get("pin") or ""
+        if not secrets.compare_digest(given.strip(), pin):
+            return JSONResponse({"detail": "PIN incorrecto o falta el PIN. Escríbelo arriba; este celular lo recuerda."}, status_code=401)
+    return await call_next(request)
+
+
+_TUNNEL = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
+
+
+@app.get("/public-url")
+def public_url() -> dict[str, object]:
+    url = None
+    saved = tunnel_log().with_name("public-url.txt")
+    try:
+        text = saved.read_text(encoding="utf-8-sig", errors="replace") if saved.is_file() else ""
+        found = _TUNNEL.findall(text)
+        if found:
+            return {"url": found[-1], "web": f"{found[-1]}/web.html"}
+    except OSError:
+        pass
+    try:
+        found = _TUNNEL.findall(tunnel_log().read_text(encoding="utf-8", errors="replace"))
+        url = found[-1] if found else None
+    except OSError:
+        pass
+    return {"url": url, "web": f"{url}/web.html" if url else None}
+
+
+def _project_summary(job: Job) -> dict[str, object]:
+    ready = [clip for clip in job.clips if clip.status == ClipStatus.ready]
+    best = max((clip.virality or 0 for clip in ready), default=None)
+    return {
+        "id": job.id,
+        "title": job.title or job.url.rsplit("/", 1)[-1],
+        "url": job.url,
+        "status": job.status.value,
+        "created_at": job.created_at,
+        "duration_sec": job.duration_sec,
+        "clips_ready": len(ready),
+        "clips_total": len(job.clips),
+        "best_virality": best,
+    }
+
+
+@app.get("/probe")
+def probe(url: str) -> dict[str, object]:
+    """¿Es un directo? La UI lo usa para mostrar «Grabar últimos X minutos»."""
+    from app.pipeline.download import probe_live
+
+    try:
+        return probe_live(url)
+    except Exception as exc:
+        return {"is_live": False, "error": str(exc)[:200]}
+
+
+@app.get("/projects")
+def list_projects() -> dict[str, object]:
+    jobs = store.list_jobs()
+    return {
+        "projects": [_project_summary(job) for job in jobs],
+        "disk_used_bytes": store.dir_size(data_dir()),
+        "auto_delete_days": project_days(),
+    }
+
+
+@app.get("/projects/{job_id}", response_model=Job)
+def read_project(job_id: str) -> Job:
+    return read_job(job_id)
+
+
+@app.delete("/projects/{job_id}")
+def delete_project(job_id: str) -> dict[str, object]:
+    try:
+        removed = store.delete_job(job_id)
+    except PipelineError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not removed:
+        raise HTTPException(status_code=404, detail="No existe ese proyecto.")
+    return {"deleted": job_id}
 
 
 @app.get("/")
@@ -65,12 +161,14 @@ def web_ui() -> FileResponse:
 
 
 @app.get("/health")
-def health() -> dict[str, object]:
+def health(request: Request) -> dict[str, object]:
+    pin = access_pin()
+    given = request.headers.get("x-viralclip-pin") or request.query_params.get("pin") or ""
     config = analyze_config()
     width, height = output_size()
     return {
         "status": "ok",
-        "service": "Viral Clip",
+        "service": "RD Viral Studio",
         "ffmpeg": shutil.which("ffmpeg") is not None,
         "ffprobe": shutil.which("ffprobe") is not None,
         "mock_analyze": config.mock,
@@ -79,6 +177,10 @@ def health() -> dict[str, object]:
         "max_duration_sec": max_duration_sec(),
         "output_width": width,
         "output_height": height,
+        "default_quality": default_quality(),
+        "ephemeral_storage": ephemeral_storage(),
+        "pin_required": bool(pin),
+        "pin_ok": (not pin) or secrets.compare_digest(given.strip(), pin),
     }
 
 
@@ -88,7 +190,7 @@ def post_demo_job(background: BackgroundTasks, body: DemoJobRequest | None = Non
     body = body or DemoJobRequest()
     try:
         source = demo.ensure_source()
-        job = create_job(str(source), body.max_clips, body.subtitle_style)
+        job = create_job(str(source), body.max_clips, body.subtitle_style, body.quality)
     except (OSError, subprocess.CalledProcessError) as exc:
         raise HTTPException(status_code=500, detail="Falta el video de muestra en el servidor.") from exc
     except PipelineError as exc:
@@ -118,7 +220,7 @@ def demo_source() -> FileResponse:
 @app.post("/jobs", response_model=Job, status_code=202)
 def post_job(body: CreateJobRequest, background: BackgroundTasks) -> Job:
     try:
-        job = create_job(body.resolved_source(), body.max_clips, body.subtitle_style)
+        job = create_job(body.resolved_source(), body.max_clips, body.subtitle_style, body.quality, body.live_minutes, body.mode)
     except PipelineError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     background.add_task(run_job, job.id)

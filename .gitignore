@@ -19,3 +19,7 @@ android/captures/
 *.aab
 .DS_Store
 demo/*.mp4
+tools/
+home-server/config.txt
+*.apk
+dist/

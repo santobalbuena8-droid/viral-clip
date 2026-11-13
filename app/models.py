@@ -6,6 +6,8 @@ import re
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
+
+from app.config import default_quality
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -85,6 +87,10 @@ class Job(BaseModel):
     analyze_note: str | None = None
     error: str | None = None
     subtitle_style: SubtitleStyle = Field(default_factory=SubtitleStyle)
+    quality: str = Field(default_factory=default_quality)
+    live_minutes: int = 30
+    mode: str = "video"
+    progress: str | None = None
     clips: list[Clip] = Field(default_factory=list)
 
 
@@ -104,7 +110,10 @@ class CreateJobRequest(BaseModel):
         default=None,
         description="Ruta local en el servidor. Tiene prioridad sobre url.",
     )
-    max_clips: int = Field(default=3, ge=1, le=5)
+    max_clips: int = Field(default=0, ge=0, le=50, description="0 = Auto según la duración.")
+    quality: str = Field(default_factory=default_quality, pattern="^(alta|normal)$")
+    live_minutes: int = Field(default=30, ge=1, le=180, description="Minutos a grabar si el enlace es un directo.")
+    mode: str = Field(default="video", pattern="^(video|live)$")
     subtitle_style: SubtitleStyle = Field(
         default_factory=SubtitleStyle,
         description="Color, contorno, tamaño y fuente de los subtítulos quemados.",
@@ -133,5 +142,8 @@ class DemoJobRequest(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    max_clips: int = Field(default=3, ge=1, le=5)
+    max_clips: int = Field(default=0, ge=0, le=50, description="0 = Auto según la duración.")
+    quality: str = Field(default_factory=default_quality, pattern="^(alta|normal)$")
+    live_minutes: int = Field(default=30, ge=1, le=180, description="Minutos a grabar si el enlace es un directo.")
+    mode: str = Field(default="video", pattern="^(video|live)$")
     subtitle_style: SubtitleStyle = Field(default_factory=SubtitleStyle)

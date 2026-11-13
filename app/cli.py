@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
         source = args.url.strip()
     else:
         parser.error("indica --url o --local")
-    if not 1 <= args.max_clips <= 5:
+    if not 0 <= args.max_clips <= 50:
         parser.error("--max-clips tiene que estar entre 1 y 5")
 
     job = create_job(source, args.max_clips)
